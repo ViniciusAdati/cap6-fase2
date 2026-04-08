@@ -10,7 +10,7 @@ Enquanto a colheita manual perde cerca de 5% da produção, a mecanizada pode ch
 - **Precisão Técnica:** Implementação do cálculo de **ATR (Açúcar Total Recuperável)** para determinar a qualidade da cana no momento da colheita.
 - **Análise Reativa:** Sistema de classificação de perdas (Aceitável, Alta, Crítica) com exportação automática de relatórios para tomada de decisão imediata.
 
-## 🛠 Requisitos Técnicos Implementados (FIAP)
+## Requisitos Técnicos Implementados (FIAP)
 1.  **Subalgoritmos:** Funções com passagem de parâmetros em `utils/calculos.py` para cálculos de ATR, perdas e formatação.
 2.  **Estruturas de Dados:** Uso extensivo de Dicionários (para dados de clima e colheita), Listas (para listagem de talhões) e Tuplas (retorno do banco).
 3.  **Arquivos:** 
