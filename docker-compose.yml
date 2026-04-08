@@ -1,0 +1,30 @@
+services:
+  database:
+    image: gvenzl/oracle-free:latest
+    container_name: caneguard_db
+    environment:
+      - ORACLE_PASSWORD=caneguard123
+      - APP_USER=CANEGUARD
+      - APP_USER_PASSWORD=caneguard123
+    ports:
+      - "1521:1521"
+    volumes:
+      - oracle_data:/opt/oracle/oradata
+
+  app:
+    build: .
+    container_name: caneguard_app
+    environment:
+      - DB_USER=CANEGUARD
+      - DB_PASSWORD=caneguard123
+      - DB_DSN=database:1521/FREEPDB1
+      - WEATHER_API_KEY=${WEATHER_API_KEY:-mock}
+    depends_on:
+      - database
+    volumes:
+      - .:/app
+    stdin_open: true
+    tty: true
+
+volumes:
+  oracle_data:
