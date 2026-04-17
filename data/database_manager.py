@@ -6,21 +6,30 @@ load_dotenv()
 
 class DatabaseManager:
     def __init__(self):
-        self.user = os.getenv("DB_USER", "CANEGUARD")
-        self.password = os.getenv("DB_PASSWORD", "caneguard123")
-        self.dsn = os.getenv("DB_DSN", "localhost:1521/FREEPDB1")
+        self.user = os.getenv("DB_USER", "SEU_RM")
+        self.password = os.getenv("DB_PASSWORD", "SUA_SENHA")
+        self.host = os.getenv("DB_HOST", "oracle.fiap.com.br")
+        self.port = os.getenv("DB_PORT", "1521")
+        self.sid = os.getenv("DB_SID", "ORCL")
+        self.service_name = os.getenv("DB_SERVICE")
         self.conn = None
 
     def connect(self):
         try:
+            if self.service_name:
+                dsn_tns = oracledb.makedsn(self.host, self.port, service_name=self.service_name)
+            else:
+                dsn_tns = oracledb.makedsn(self.host, self.port, sid=self.sid)
+
             self.conn = oracledb.connect(
                 user=self.user,
                 password=self.password,
-                dsn=self.dsn
+                dsn=dsn_tns
             )
             return self.conn
         except Exception as e:
             print(f"Erro ao conectar ao Oracle: {e}")
+            print("\n[DICA] Verifique se seu RM e Senha estão corretos no arquivo .env")
             return None
 
     def init_db(self):
@@ -67,20 +76,81 @@ class DatabaseManager:
 
     def salvar_talhao(self, nome, area, variedade, data_plantio):
         conn = self.connect()
-        cursor = conn.cursor()
-        cursor.execute(
-            "INSERT INTO talhoes (nome, area_ha, variedade, data_plantio) VALUES (:1, :2, :3, TO_DATE(:4, 'YYYY-MM-DD'))",
-            [nome, area, variedade, data_plantio]
-        )
-        conn.commit()
-        cursor.close()
-        conn.close()
+        if not conn: return
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                "INSERT INTO talhoes (nome, area_ha, variedade, data_plantio) VALUES (:1, :2, :3, TO_DATE(:4, 'YYYY-MM-DD'))",
+                [nome, area, variedade, data_plantio]
+            )
+            conn.commit()
+            print("Talhão salvo com sucesso.")
+        except oracledb.Error as e:
+            print(f"Erro ao salvar talhão: {e}")
+        finally:
+            conn.close()
+
+    def atualizar_talhao(self, id_t, nome, area, variedade, data_plantio):
+        conn = self.connect()
+        if not conn: return
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+                UPDATE talhoes 
+                SET nome = :1, area_ha = :2, variedade = :3, data_plantio = TO_DATE(:4, 'YYYY-MM-DD')
+                WHERE id = :5
+            """, [nome, area, variedade, data_plantio, id_t])
+            conn.commit()
+            if cursor.rowcount > 0:
+                print(f"Talhão ID {id_t} atualizado com sucesso.")
+            else:
+                print(f"Talhão ID {id_t} não encontrado.")
+        except oracledb.Error as e:
+            print(f"Erro ao atualizar talhão: {e}")
+        finally:
+            conn.close()
+
+    def excluir_talhao(self, id_t):
+        conn = self.connect()
+        if not conn: return
+        try:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM registros_colheita WHERE talhao_id = :1", [id_t])
+            cursor.execute("DELETE FROM talhoes WHERE id = :1", [id_t])
+            conn.commit()
+            if cursor.rowcount > 0:
+                print(f"Talhão ID {id_t} excluído com sucesso.")
+            else:
+                print(f"Talhão ID {id_t} não encontrado.")
+        except oracledb.Error as e:
+            print(f"Erro ao excluir talhão: {e}")
+        finally:
+            conn.close()
+
+    def excluir_todos_talhoes(self):
+        conn = self.connect()
+        if not conn: return
+        try:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM registros_colheita")
+            cursor.execute("DELETE FROM talhoes")
+            conn.commit()
+            print("Todos os registros foram excluídos com sucesso.")
+        except oracledb.Error as e:
+            print(f"Erro ao excluir todos os registros: {e}")
+        finally:
+            conn.close()
 
     def listar_talhoes(self):
         conn = self.connect()
-        cursor = conn.cursor()
-        cursor.execute("SELECT id, nome, variedade FROM talhoes")
-        dados = cursor.fetchall()
-        cursor.close()
-        conn.close()
-        return dados
+        if not conn: return []
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT id, nome, area_ha, variedade, TO_CHAR(data_plantio, 'YYYY-MM-DD') FROM talhoes ORDER BY id")
+            dados = cursor.fetchall()
+            return dados
+        except oracledb.Error as e:
+            print(f"Erro ao listar talhões: {e}")
+            return []
+        finally:
+            conn.close()

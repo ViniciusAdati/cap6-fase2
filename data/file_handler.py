@@ -39,3 +39,18 @@ class FileHandler:
             f.write("Recomendações técnicas baseadas nos dados coletados.\n")
         
         print(f"Relatório exportado para: {file_path}")
+
+    def listar_relatorios(self):
+        """Lista arquivos de relatório (.txt) disponíveis na pasta storage."""
+        if not os.path.exists(self.base_path):
+            return []
+        files = [f for f in os.listdir(self.base_path) if f.startswith("relatorio_") and f.endswith(".txt")]
+        return sorted(files)
+
+    def ler_relatorio(self, filename):
+        """Lê e retorna o conteúdo de um arquivo de relatório específico."""
+        file_path = os.path.join(self.base_path, filename)
+        if os.path.exists(file_path):
+            with open(file_path, "r", encoding="utf-8") as f:
+                return f.read()
+        return None
