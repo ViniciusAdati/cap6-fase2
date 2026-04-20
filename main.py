@@ -4,12 +4,15 @@ from data.database_manager import DatabaseManager
 from services.agro_api import AgroAPI
 from data.file_handler import FileHandler
 from datetime import datetime
+import json
 
 class CaneGuardApp:
     def __init__(self):
         self.db = DatabaseManager()
         self.api = AgroAPI()
         self.files = FileHandler()
+        self.config_path = "storage/config_localizacao.json"
+        self.location = self.carregar_config_localizacao()
         
         try:
             self.db.init_db()
@@ -89,6 +92,7 @@ class CaneGuardApp:
             print("\n--- MENU TÉCNICO ---")
             print("[1] Registrar Monitoramento de Colheita")
             print("[2] Calibrar Máquina (JSON)")
+            print("[3] Configurar Localização (CEP/Cidade)")
             print("[0] Voltar")
             
             op = input("Opção: ")
@@ -96,6 +100,8 @@ class CaneGuardApp:
                 self.registrar_colheita()
             elif op == "2":
                 self.calibrar_maquina()
+            elif op == "3":
+                self.configurar_localizacao()
             elif op == "0":
                 break
             else:
@@ -207,10 +213,13 @@ class CaneGuardApp:
             perda_info = calcular_perda_colheita(peso_g, area_m2, tch)
             
             # Dados de Clima (API)
-            clima = self.api.get_weather(-21.17, -47.81) # Coordenadas padrão RP - SP
+            lat = self.location.get("lat", -21.17)
+            lon = self.location.get("lon", -47.81)
+            clima = self.api.get_weather(lat, lon)
             
             print("\n" + "-"*20)
             print(f"RESULTADOS PARA O TALHÃO {id_t}:")
+            print(f"Localização: {self.location.get('endereco', 'Ribeirão Preto (Padrão)')}")
             print(f"ATR Calculado: {atr} kg/t")
             print(f"Perda Estimada: {perda_info['percentual']}% ({perda_info['status']})")
             print(f"Clima Atual: {clima['temp']}°C, {clima['description']}")
@@ -230,22 +239,54 @@ class CaneGuardApp:
         except Exception as e:
             print(f"Erro no monitoramento: {e}")
 
-    def calibrar_maquina(self):
-        print("\n--- Calibração de Máquina (Configurações JSON) ---")
-        try:
-            m_id = input("ID da Máquina: ")
-            velocidade = validar_float("Velocidade de Avanço (km/h): ")
-            rotacao = validar_float("Rotação do Extrator (RPM): ")
+    def configurar_localizacao(self):
+        print("\n--- Configurar Localização da Fazenda ---")
+        print("Informe o CEP ou Cidade/Estado para buscar as coordenadas.")
+        query = input("CEP ou Cidade (ex: 14010-000 ou Ribeirão Preto, SP): ")
+        
+        if not query:
+            print("Entrada cancelada.")
+            return
+
+        print("Buscando localização...")
+        resultado = self.api.get_coordinates(query)
+        
+        if resultado:
+            print(f"\nLocalização encontrada:")
+            print(f"Endereço: {resultado['display_name']}")
+            print(f"Coordenadas: Lat {resultado['lat']}, Lon {resultado['lon']}")
             
-            config = {
-                "velocidade": velocidade,
-                "rotacao_extrator": rotacao,
-                "data_ultima_calibracao": datetime.now().isoformat()
-            }
-            self.files.salvar_calibracao_maquina(m_id, config)
-            print(f"Configuração da máquina {m_id} salva com sucesso.")
+            confirmar = input("\nConfirmar esta localização? (S/N): ").upper()
+            if confirmar == 'S':
+                self.location = {
+                    "lat": resultado["lat"],
+                    "lon": resultado["lon"],
+                    "endereco": resultado["display_name"],
+                    "data_atualizacao": datetime.now().isoformat()
+                }
+                self.salvar_config_localizacao()
+                print("Configuração salva com sucesso!")
+            else:
+                print("Operação cancelada.")
+        else:
+            print("Não foi possível encontrar a localização informada. Verifique a conexão ou o termo digitado.")
+
+    def carregar_config_localizacao(self):
+        try:
+            if os.path.exists(self.config_path):
+                with open(self.config_path, 'r', encoding='utf-8') as f:
+                    return json.load(f)
         except Exception as e:
-            print(f"Erro ao calibrar: {e}")
+            print(f"Erro ao carregar configuração de localização: {e}")
+        return {"lat": -21.17, "lon": -47.81, "endereco": "Ribeirão Preto (Padrão)"}
+
+    def salvar_config_localizacao(self):
+        try:
+            os.makedirs(os.path.dirname(self.config_path), exist_ok=True)
+            with open(self.config_path, 'w', encoding='utf-8') as f:
+                json.dump(self.location, f, indent=4, ensure_ascii=False)
+        except Exception as e:
+            print(f"Erro ao salvar configuração: {e}")
 
 if __name__ == "__main__":
     app = CaneGuardApp()
