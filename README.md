@@ -1,7 +1,27 @@
 # CaneGuard: Otimização da Colheita de Cana-de-Açúcar
 
 ## Objetivo e Contexto do Agronegócio
-O agronegócio é o motor da economia brasileira, focado aqui na **Cana-de-Açúcar** e no desafio das **perdas na colheita mecanizada**. O **CaneGuard** visa mitigar esse problema através do monitoramento técnico rigoroso, integrando dados de campo, laboratório e clima (via API OpenWeather), com persistência completa em banco de dados Oracle.
+O agronegócio é o motor da economia brasileira, focado aqui na **Cana-de-Açúcar** e no desafio das **perdas na colheita mecanizada**. O **CaneGuard** visa mitigar esse problema através do monitoramento técnico rigoroso, integrando dados de campo, laboratório e clima (via API Open-Meteo, com localização pelo Nominatim/OpenStreetMap), com persistência completa em banco de dados Oracle.
+
+## Funcionalidades
+- **Talhões:** cadastrar, listar (tabela com Pandas), alterar, excluir um ou todos.
+- **Monitoramento de colheita:** calcula a perda na colheita mecanizada a partir do peso dos resíduos na amostra e da produtividade esperada (TCH), em t/ha e em %, e classifica como **ACEITÁVEL** (até 5%), **ALTA** ou **CRÍTICA** (acima de 10%). Também estima o **ATR** (Açúcar Total Recuperável) por uma fórmula didática simplificada.
+- **Clima real:** busca o clima atual da localização configurada na API [Open-Meteo](https://open-meteo.com/).
+- **Localização:** converte CEP ou cidade em coordenadas com o [Nominatim](https://nominatim.org/) (OpenStreetMap) e salva a configuração.
+- **Calibração de máquina:** salva as configurações em JSON.
+- **Relatórios:** exporta e lê relatórios de safra em TXT.
+
+## Tecnologias
+Python · Oracle Database (`oracledb`) · Pandas · `tabulate` · `requests` · `python-dotenv` · Docker
+
+## Estrutura
+```
+main.py                   # menus e fluxo do sistema
+data/database_manager.py  # conexão e CRUD no Oracle
+data/file_handler.py      # arquivos JSON (calibração) e TXT (relatórios)
+services/agro_api.py      # Open-Meteo (clima) e Nominatim (geolocalização)
+utils/calculos.py         # ATR, perda de colheita e validações
+```
 
 ## Requisitos Técnicos Implementados (Capítulo 6 - FIAP)
 1.  **CRUD Completo:** Gerenciamento total de talhões (Cadastrar, Listar, Alterar, Excluir e Excluir Todos).
